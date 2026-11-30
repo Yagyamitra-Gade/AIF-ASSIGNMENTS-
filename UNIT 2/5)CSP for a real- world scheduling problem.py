@@ -1,95 +1,59 @@
-import heapq
+engineers = ['E1', 'E2', 'E3']
+production_lines = ['Assembly', 'Welding', 'Packaging']
+shifts = ['Morning', 'Evening']
 
 
-class HospitalDeliveryAgent:
+skills = {
+    'E1': ['Assembly', 'Packaging'],
+    'E2': ['Welding', 'Assembly'],
+    'E3': ['Packaging', 'Welding']
+}
 
-  def __init__(self, hospital_map):
-    self.grid = hospital_map
-    self.rows = len(hospital_map)
-    self.cols = len(hospital_map[0])
+machine_availability = {
+    'Assembly': ['Morning', 'Evening'],
+    'Welding': ['Morning'],
+    'Packaging': ['Evening']
+}
 
-  def heuristic(self, current, goal):
-    # Manhattan distance heuristic for grid navigation
-    return abs(current[0] - goal[0]) + abs(current[1] - goal[1])
+assignment = {}
 
-  def get_neighbors(self, position):
-    # Possible movements: Up, Down, Left, Right
-    directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-    neighbors = []
-    for dr, dc in directions:
-      r, c = position[0] + dr, position[1] + dc
-      # Check grid boundaries and ensure corridor is not blocked (0 = open, 1 = blocked)
-      if 0 <= r < self.rows and 0 <= c < self.cols and self.grid[r][c] == 0:
-        neighbors.append((r, c))
-    return neighbors
+def is_valid(engineer, line, shift):
+    if line not in skills[engineer]:
+        return False
 
-  def plan_route(self, start, goal):
-    """Uses A* Search to find the shortest path from start to goal."""
-    open_list = []
-    heapq.heappush(open_list, (0, start))
+    if shift not in machine_availability[line]:
+        return False
 
-    came_from = {}
-    g_score = {start: 0}
-    f_score = {start: self.heuristic(start, goal)}
+    for e, l, s in assignment.values():
+        if e == engineer and s == shift:
+            return False
 
-    while open_list:
-      _, current = heapq.heappop(open_list)
+        if l == line and s == shift:
+            return False
 
-      # Goal state reached
-      if current == goal:
-        return self.reconstruct_path(came_from, current)
+    return True
 
-      for neighbor in self.get_neighbors(current):
-        tentative_g = g_score[current] + 1  # Each step has cost 1
+def solve(index):
+    if index == len(production_lines):
+        return True
 
-        if neighbor not in g_score or tentative_g < g_score[neighbor]:
-          came_from[neighbor] = current
-          g_score[neighbor] = tentative_g
-          f_score[neighbor] = tentative_g + self.heuristic(neighbor, goal)
-          heapq.heappush(open_list, (f_score[neighbor], neighbor))
+    line = production_lines[index]
 
-    return None  # No valid route found
+    for engineer in engineers:
+        for shift in shifts:
+            if is_valid(engineer, line, shift):
+                assignment[line] = (engineer, line, shift)
 
-  def reconstruct_path(self, came_from, current):
-    path = [current]
-    while current in came_from:
-      current = came_from[current]
-      path.append(current)
-    path.reverse()
-    return path
+                if solve(index + 1):
+                    return True
 
-  def deliver_medicines(self, pharmacy_loc, departments):
-    current_pos = pharmacy_loc
-    print(f"Starting at Pharmacy: {current_pos}\n")
+                del assignment[line]
 
-    for dept_name, dept_loc in departments.items():
-      print(f"Planning route to {dept_name} {dept_loc}...")
-      route = self.plan_route(current_pos, dept_loc)
+    return False
 
-      if route:
-        print(f"  -> Shortest Route ({len(route)-1} steps): {route}")
-        print(f"  -> Medicine delivered to {dept_name}!\n")
-        current_pos = dept_loc  # Update agent's current state
-      else:
-        print(f"  -> ALERT: Route to {dept_name} is completely blocked!\n")
-
-
-# --- Example Execution ---
-if __name__ == "__main__":
-  # 0 = Open Corridor, 1 = Blocked Corridor
-  hospital_floor = [,
- ,
- ,
- ,
- ,
-  ]
-
-  pharmacy = (0, 0)
-  delivery_targets = {
-      "ICU": (2, 4),
-      "Pediatrics": (4, 0),
-      "Cardiology": (0, 4),
-  }
-
-  robot = HospitalDeliveryAgent(hospital_floor)
-  robot.deliver_medicines(pharmacy, delivery_targets)
+if solve(0):
+    print("Smart Manufacturing Shift Allocation:")
+    for line, (engineer, _, shift) in assignment.items():
+        print(line, ":", engineer, "-", shift)
+else:
+    print("No valid allocation found!")
